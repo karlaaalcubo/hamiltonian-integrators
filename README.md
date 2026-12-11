@@ -1,9 +1,9 @@
-# Geometric Integrators
+# Hamiltonian Integrators
 
 Laboratorio interactivo de integración geométrica, desarrollado como parte de la investigación de pregrado **Análisis de sistemas Hamiltonianos e implementación de integradores que conservan su estructura**.
 
 **Autora:** Karla Arriaza Anavalón — Ingeniería Física, Pontificia Universidad Católica de Chile.  
-**Mentor:** Manuel Sánchez Uribe.  
+**Profesor guía:** Manuel A. Sánchez.  
 **Programa:** Camina a la Academia, 2026.
 
 ## Simulaciones
@@ -16,10 +16,6 @@ Laboratorio interactivo de integración geométrica, desarrollado como parte de 
 
 ## Uso
 
-Abre `index.html` en un navegador moderno o accede al sitio publicado mediante GitHub Pages. Las simulaciones están implementadas en HTML, CSS y JavaScript, y no requieren instalar paquetes ni un servidor de aplicaciones.
+Accede al [Laboratorio de integración geométrica](https://karlaaalcubo.github.io/hamiltonian-integrators/) para utilizar las simulaciones directamente desde tu navegador. Las simulaciones están implementadas en HTML, CSS y JavaScript, y no requieren instalar paquetes ni un servidor de aplicaciones.
 
-Puedes modificar las condiciones iniciales, los parámetros físicos y las opciones de integración disponibles en cada simulación. Los resultados son herramientas de exploración; la conservación de un invariante no garantiza la exactitud de la trayectoria. La simulación de la raqueta corresponde a una exploración complementaria al informe.
-
-## Publicación con GitHub Pages
-
-Sube los archivos a la raíz de la rama `main`. En Settings → Pages, selecciona Deploy from a branch, `main` y `/ (root)`, y guarda los cambios. El enlace del sitio aparecerá en la sección Pages cuando termine el despliegue.
+Puedes modificar las condiciones iniciales, los parámetros físicos y las opciones de integración disponibles en cada simulación.
