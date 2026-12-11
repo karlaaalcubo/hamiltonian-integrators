@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Splitting · Oscilador y péndulo</title>
+<style>
+:root{--purple:#7b2cbf;--purple2:#9d63d1;--ink:#30243b;--muted:#82768d;--line:#e9ddf2;--bg:#faf7fd;--panel:#fff;--a:#7b2cbf;--b:#d86ca9;--c:#348a9c;--d:#e39b46}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+main{max-width:1350px;margin:0 auto;padding:25px 23px 35px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:18px}h1{font-size:24px;letter-spacing:-.7px;font-weight:650;margin:0}h2{font-size:15px;font-weight:650;margin:0 0 12px}small,.muted{color:var(--muted)}.tag{font-size:12px;color:var(--purple);background:#f0e5f9;border-radius:30px;padding:7px 12px}.layout{display:grid;grid-template-columns:275px minmax(0,1fr);gap:16px}.sidebar,.panel{background:var(--panel);border:1px solid var(--line);border-radius:17px;box-shadow:0 4px 16px #41245606}.sidebar{padding:18px;align-self:start}.panel{padding:15px 17px}.sidebar section+section{border-top:1px solid var(--line);margin-top:18px;padding-top:17px}.selects{display:grid;grid-template-columns:1fr 1fr;gap:8px}label{display:block;font-size:12px;color:#675b71;margin-bottom:5px}input[type=number],select{width:100%;height:34px;border:1px solid #e3d5ec;background:#fff;color:var(--ink);border-radius:8px;padding:5px 9px;font:inherit}input:focus,select:focus{outline:2px solid #bfa0dc;outline-offset:1px}.fieldgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px 9px}.field{min-width:0}.actions{display:flex;gap:8px;margin-top:16px}button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid #e2d3ed;padding:9px 12px;background:white;color:var(--ink)}button.primary{background:var(--purple);border-color:var(--purple);color:white;flex:1}button:hover{filter:brightness(.97)}.methods{display:grid;gap:9px}.method{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:13px}.method input{accent-color:var(--purple)}.swatch{width:10px;height:10px;border-radius:50%;flex:none}.note{font-size:12px;color:var(--muted);margin-top:10px}.content{min-width:0;display:grid;gap:16px}.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}.canvaswrap{position:relative;width:100%;height:315px}canvas{display:block;width:100%;height:100%}.plotwrap{height:290px}.panelhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.readout{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}.legend{display:flex;gap:13px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:#675c72}.legend span{display:inline-flex;align-items:center;gap:5px}.legend i{width:9px;height:9px;border-radius:50%;display:inline-block}.footer{display:flex;justify-content:space-between;gap:10px;margin-top:15px;color:var(--muted);font-size:11px}.range{width:100%;accent-color:var(--purple)}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.hidden{display:none!important}
+@media(max-width:950px){.layout{grid-template-columns:1fr}.top{grid-template-columns:1fr 1fr}.sidebar{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}.sidebar section+section{border:0;margin:0;padding:0}}
+@media(max-width:650px){main{padding:15px 10px}header{align-items:flex-start}.top,.sidebar{grid-template-columns:1fr}.canvaswrap{height:260px}.plotwrap{height:260px}.tag{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Splitting</h1><div class="muted">Oscilador armónico y péndulo simple</div></div><div class="tag">Hamiltonianos separables · H(p,q) = T(p) + V(q)</div></header>
+<div class="layout">
+<aside class="sidebar">
+<section><h2>Sistema</h2><select id="system"><option value="osc">Oscilador armónico</option><option value="pend">Péndulo simple</option></select></section>
+<section><h2>Condiciones iniciales</h2><div class="fieldgrid">
+<div class="field"><label for="q0">q₀ <span id="qUnit"></span></label><input id="q0" type="number" step=".1" value="1"></div>
+<div class="field"><label for="p0">p₀</label><input id="p0" type="number" step=".1" value="0"></div>
+</div></section>
+<section><div class="row"><h2>Parámetros</h2><button id="preset" style="padding:5px 9px;font-size:11px">m = k = g = ℓ = 1</button></div><div class="fieldgrid">
+<div class="field"><label for="mass">Masa m</label><input id="mass" type="number" min=".01" step=".1" value="1"></div>
+<div class="field" id="kField"><label for="k">Constante k</label><input id="k" type="number" min=".01" step=".1" value="1"></div>
+<div class="field hidden" id="gField"><label for="g">Gravedad g</label><input id="g" type="number" min=".01" step=".1" value="1"></div>
+<div class="field hidden" id="lField"><label for="ell">Longitud ℓ</label><input id="ell" type="number" min=".01" step=".1" value="1"></div>
+</div></section>
+<section><h2>Integradores</h2><div class="methods" id="methodList"></div><div class="note">Puedes mostrar u ocultar cada método. Los colores se mantienen en los tres gráficos.</div></section>
+<section><h2>Simulación</h2><div class="fieldgrid">
+<div class="field"><label for="step">Paso h</label><input id="step" type="number" min=".001" max="1" step=".01" value=".08"></div>
+<div class="field"><label for="duration">Duración</label><input id="duration" type="number" min="1" max="300" step="1" value="30"></div>
+</div><div style="margin-top:13px"><div class="row"><label for="speed">Velocidad</label><span id="speedLabel" class="readout">1×</span></div><input id="speed" class="range" type="range" min=".25" max="4" step=".25" value="1"></div>
+<div class="actions"><button class="primary" id="play">▶ Reproducir</button><button id="reset">↺ Reiniciar</button></div>
+</section>
+</aside>
+<div class="content">
+<div class="top">
+<section class="panel"><div class="panelhead"><h2 id="physicalTitle">Oscilador</h2><span class="readout" id="clock">t = 0.00</span></div><div class="canvaswrap"><canvas id="physical"></canvas></div><div class="legend" id="legendPhysical"></div></section>
+<section class="panel"><div class="panelhead"><h2>Espacio de fases</h2><span class="readout">q · p</span></div><div class="plotwrap"><canvas id="phase"></canvas></div></section>
+</div>
+<section class="panel"><div class="panelhead"><h2>Error de energía</h2><span class="readout">H(pₙ,qₙ) − H(p₀,q₀)</span></div><div class="plotwrap"><canvas id="energy"></canvas></div></section>
+</div>
+</div>
+<div class="footer"><span>Lie–Trotter (orden 1) · Strang y midpoint implícito (orden 2) · Euler explícito (orden 1)</span><span>Modelo del notebook · sección IV.6 de Hairer</span></div>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const methods=[
+ {id:"VT",name:"Lie–Trotter VT",color:"#7b2cbf",on:true},
+ {id:"TV",name:"Lie–Trotter TV",color:"#d86ca9",on:false},
+ {id:"VTV",name:"Strang VTV",color:"#348a9c",on:true},
+ {id:"TVT",name:"Strang TVT",color:"#e39b46",on:false},
+ {id:"EE",name:"Euler explícito",color:"#d04c52",on:false},
+ {id:"MP",name:"Midpoint simpléctico",color:"#4776c7",on:false}
+];
+const state={running:false,time:0,last:null,tracks:{},ref:[],params:null};
+$("methodList").innerHTML=methods.map(m=>`<label class="method"><input type="checkbox" data-method="${m.id}" ${m.on?"checked":""}><i class="swatch" style="background:${m.color}"></i>${m.name}</label>`).join("");
+document.querySelectorAll("[data-method]").forEach(el=>el.addEventListener("change",()=>{methods.find(m=>m.id===el.dataset.method).on=el.checked;draw()}));
+function number(id,defaultValue){let n=Number($(id).value);return Number.isFinite(n)?n:defaultValue}
+function params(){
+ const pend=$("system").value==="pend";
+ return {pend,m:Math.max(.01,number("mass",1)),k:Math.max(.01,number("k",1)),
+ g:Math.max(.01,number("g",1)),ell:Math.max(.01,number("ell",1)),
+ p0:number("p0",0),q0:number("q0",pend?1.5:1),
+ h:Math.min(1,Math.max(.001,number("step",.08))),duration:Math.min(300,Math.max(1,number("duration",30)))};
+}
+function Tp(p,c){return c.pend?p/(c.m*c.ell*c.ell):p/c.m}
+function Vq(q,c){return c.pend?c.m*c.g*c.ell*Math.sin(q):c.k*q}
+function H(p,q,c){return c.pend?p*p/(2*c.m*c.ell*c.ell)+c.m*c.g*c.ell*(1-Math.cos(q)):p*p/(2*c.m)+c.k*q*q/2}
+function kick(s,h,c){return {p:s.p-h*Vq(s.q,c),q:s.q}}
+function drift(s,h,c){return {p:s.p,q:s.q+h*Tp(s.p,c)}}
+function midpoint(s,h,c){
+ // Punto medio implícito: resolvemos la ecuación escalar para q_{n+1} por Newton.
+ const a=c.pend?1/(c.m*c.ell*c.ell):1/c.m;
+ let q1=s.q+h*Tp(s.p,c);
+ for(let j=0;j<14;j++){
+  const qm=(s.q+q1)/2;
+  const pm=s.p-h*Vq(qm,c)/2;
+  const f=q1-s.q-h*a*pm;
+  const vqq=c.pend?c.m*c.g*c.ell*Math.cos(qm):c.k;
+  const df=1+h*h*a*vqq/4;
+  const delta=f/df;
+  q1-=delta;
+  if(Math.abs(delta)<1e-13)break;
+ }
+ const p1=s.p-h*Vq((s.q+q1)/2,c);
+ return {p:p1,q:q1};
+}
+function step(s,h,c,id){
+ if(id==="EE")return {p:s.p-h*Vq(s.q,c),q:s.q+h*Tp(s.p,c)};
+ if(id==="MP")return midpoint(s,h,c);
+ if(id==="VT")return drift(kick(s,h,c),h,c);
+ if(id==="TV")return kick(drift(s,h,c),h,c);
+ if(id==="VTV")return kick(drift(kick(s,h/2,c),h,c),h/2,c);
+ return drift(kick(drift(s,h/2,c),h,c),h/2,c);
+}
+function refDerivative(s,c){return {p:-Vq(s.q,c),q:Tp(s.p,c)}}
+function rk4(s,h,c){
+ const a=refDerivative(s,c);
+ const b=refDerivative({p:s.p+h*a.p/2,q:s.q+h*a.q/2},c);
+ const d=refDerivative({p:s.p+h*b.p/2,q:s.q+h*b.q/2},c);
+ const e=refDerivative({p:s.p+h*d.p,q:s.q+h*d.q},c);
+ return {p:s.p+h*(a.p+2*b.p+2*d.p+e.p)/6,q:s.q+h*(a.q+2*b.q+2*d.q+e.q)/6};
+}
+function build(){
+ state.running=false;$("play").textContent="▶ Reproducir";state.time=0;state.last=null;
+ const c=params();if(c.duration/c.h>5000){c.h=c.duration/5000;$("step").value=Number(c.h.toPrecision(5));}state.params=c;
+ const n=Math.ceil(c.duration/c.h);const initial={p:c.p0,q:c.q0};
+ state.tracks={};methods.forEach(m=>state.tracks[m.id]=[initial]);
+ let current={};methods.forEach(m=>current[m.id]=initial);
+ let ref=initial;state.ref=[initial];
+ for(let i=1;i<=n;i++){
+  const dt=Math.min(c.h,c.duration-(i-1)*c.h);
+  if(dt<=0)break;
+  for(const m of methods){current[m.id]=step(current[m.id],dt,c,m.id);state.tracks[m.id].push(current[m.id])}
+  const sub=Math.max(1,Math.ceil(dt/.008));
+  for(let j=0;j<sub;j++)ref=rk4(ref,dt/sub,c);
+  state.ref.push(ref);
+ }
+ draw();
+}
+function idx(){return Math.min(state.ref.length-1,Math.floor(state.time/state.params.h+1e-9))}
+function valueAt(track,t){
+ const c=state.params,i=Math.min(track.length-1,Math.floor(t/c.h));
+ if(i>=track.length-1)return track[track.length-1];
+ const f=(t-i*c.h)/Math.min(c.h,c.duration-i*c.h);
+ return {p:track[i].p*(1-f)+track[i+1].p*f,q:track[i].q*(1-f)+track[i+1].q*f};
+}
+function canvas(id){const el=$(id),box=el.getBoundingClientRect(),dpr=window.devicePixelRatio||1;el.width=Math.max(1,Math.round(box.width*dpr));el.height=Math.max(1,Math.round(box.height*dpr));const ctx=el.getContext("2d");ctx.scale(dpr,dpr);return {ctx,w:box.width,h:box.height}}
+function line(ctx,x1,y1,x2,y2,color,width=1){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+function circle(ctx,x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
+function text(ctx,s,x,y,size=12,color="#82768d",align="left"){ctx.font=`${size}px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(s,x,y)}
+function nice(v){if(!Number.isFinite(v))return "0";if(Math.abs(v)>=100)return v.toFixed(0);if(Math.abs(v)>=10)return v.toFixed(1);if(Math.abs(v)>=.1)return v.toFixed(2);return v.toExponential(1)}
+function physical(){
+ const {ctx,w,h}=canvas("physical"),c=state.params,selected=methods.filter(m=>m.on);
+ const midX=w*.5,midY=h*.45;
+ if(c.pend){
+  const scale=Math.min(w*.28,h*.31),len=scale;
+  const pivotX=midX,pivotY=h*.19;
+  circle(ctx,pivotX,pivotY,5,"#82768d");
+  ctx.setLineDash([4,5]);line(ctx,pivotX,pivotY,pivotX,pivotY+len,"#e9ddf2");ctx.setLineDash([]);
+  selected.forEach((m,j)=>{const q=valueAt(state.tracks[m.id],state.time).q;
+   const x=pivotX+len*Math.sin(q),y=pivotY+len*Math.cos(q);
+   line(ctx,pivotX,pivotY,x,y,m.color,2.5);circle(ctx,x,y,9,m.color);
+  });
+  text(ctx,"θ = q",w/2,h-17,12,"#82768d","center");
+ }else{
+  const baseY=midY+45,baseX=Math.max(38,w*.16),scale=Math.min(w*.17,58);
+  line(ctx,baseX-9,baseY-42,baseX-9,baseY+43,"#aa9bb5",4);
+  for(let j=-35;j<45;j+=10)line(ctx,baseX-15,baseY+j,baseX-8,baseY+j-7,"#aa9bb5");
+  line(ctx,baseX,baseY+28,w-22,baseY+28,"#e9ddf2",2);
+  const spacing=selected.length>1?10:0;
+  selected.forEach((m,j)=>{
+   const q=valueAt(state.tracks[m.id],state.time).q;
+   const x=Math.max(baseX+60,Math.min(w-30,w*.55+q*scale)),y=baseY+(j-(selected.length-1)/2)*spacing;
+   ctx.beginPath();ctx.moveTo(baseX,y);
+   const coilStart=baseX+15,coilEnd=x-15,N=18;
+   for(let i=0;i<=N;i++)ctx.lineTo(coilStart+(coilEnd-coilStart)*i/N,y+(i===0||i===N?0:(i%2?9:-9)));
+   ctx.lineTo(x,y);ctx.strokeStyle=m.color;ctx.lineWidth=2;ctx.stroke();
+   ctx.fillStyle=m.color;ctx.fillRect(x-13,y-15,26,30);
+  });
+  text(ctx,"q = 0",w*.55,baseY+53,11,"#82768d","center");
+ }
+ $("legendPhysical").innerHTML=selected.map(m=>`<span><i style="background:${m.color}"></i>${m.name}</span>`).join("")||'<span>Selecciona un método para visualizarlo</span>';
+}
+function drawPlot(id,type){
+ const {ctx,w,h}=canvas(id),c=state.params,sel=methods.filter(m=>m.on),pad={l:55,r:18,t:13,b:35};
+ const xmin=type==="energy"?0:Math.min(...state.ref.map(s=>s.q),...sel.flatMap(m=>state.tracks[m.id].map(s=>s.q)));
+ const xmax=type==="energy"?c.duration:Math.max(...state.ref.map(s=>s.q),...sel.flatMap(m=>state.tracks[m.id].map(s=>s.q)));
+ const e0=H(c.p0,c.q0,c);
+ const ys=type==="energy"?sel.flatMap(m=>state.tracks[m.id].map(s=>H(s.p,s.q,c)-e0)):[...state.ref.map(s=>s.p),...sel.flatMap(m=>state.tracks[m.id].map(s=>s.p))];
+ // Escala vertical calculada exclusivamente con los métodos visibles.
+ // Si no hay ninguno seleccionado, usamos una escala neutra.
+ if(ys.length===0)ys.push(-1,1);
+ let ymin=Math.min(...ys),ymax=Math.max(...ys);
+ if(ymax-ymin<1e-10){ymin-=.01;ymax+=.01}
+ const dx=Math.max(1e-8,xmax-xmin),dy=ymax-ymin;
+ const xm=type==="energy"?0:dx*.06,ym=dy*.09;
+ const xl=xmin-xm,xr=xmax+xm,yl=ymin-ym,yr=ymax+ym;
+ const X=x=>pad.l+(x-xl)/(xr-xl)*(w-pad.l-pad.r);
+ const Y=y=>h-pad.b-(y-yl)/(yr-yl)*(h-pad.t-pad.b);
+ for(let j=0;j<=4;j++){
+  const yy=pad.t+(h-pad.t-pad.b)*j/4;
+  line(ctx,pad.l,yy,w-pad.r,yy,"#f0e9f5");
+  text(ctx,nice(yr-(yr-yl)*j/4),pad.l-8,yy+4,10,"#82768d","right");
+ }
+ for(let j=0;j<=4;j++){
+  const xx=pad.l+(w-pad.l-pad.r)*j/4;
+  line(ctx,xx,pad.t,xx,h-pad.b,"#f7f1fa");
+  text(ctx,nice(xl+(xr-xl)*j/4),xx,h-pad.b+17,10,"#82768d","center");
+ }
+ line(ctx,pad.l,pad.t,pad.l,h-pad.b,"#c7b9d2");
+ line(ctx,pad.l,h-pad.b,w-pad.r,h-pad.b,"#c7b9d2");
+ text(ctx,type==="energy"?"t":"q",w-pad.r,h-5,11);
+ text(ctx,type==="energy"?"ΔH":"p",11,16,11);
+ if(type==="phase"){
+  ctx.beginPath();
+  state.ref.forEach((s,i)=>i?ctx.lineTo(X(s.q),Y(s.p)):ctx.moveTo(X(s.q),Y(s.p)));
+  ctx.strokeStyle="#bdb4c5";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+ }
+ sel.forEach(m=>{
+  const track=state.tracks[m.id];ctx.beginPath();
+  track.forEach((s,i)=>{
+   const x=type==="energy"?Math.min(c.duration,i*c.h):s.q;
+   const y=type==="energy"?H(s.p,s.q,c)-e0:s.p;
+   if(i===0)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));
+  });
+  ctx.strokeStyle=m.color;ctx.lineWidth=1.7;ctx.stroke();
+  const s=valueAt(track,state.time);
+  let x=s.q,y=s.p;
+  if(type==="energy"){
+   const i=Math.min(track.length-2,Math.floor(state.time/c.h));
+   const t0=i*c.h;
+   const t1=Math.min(c.duration,(i+1)*c.h);
+   const alpha=Math.max(0,Math.min(1,(state.time-t0)/(t1-t0)));
+   const E0=H(track[i].p,track[i].q,c)-e0;
+   const E1=H(track[i+1].p,track[i+1].q,c)-e0;
+   x=state.time;
+   y=E0+(E1-E0)*alpha;
+  }
+  circle(ctx,X(x),Y(y),4.2,m.color);
+ });
+ if(type==="phase"){
+  const s=valueAt(state.ref,state.time);
+  circle(ctx,X(s.q),Y(s.p),3,"#9f97a9");
+ }
+}
+function draw(){
+ if(!state.params)return;
+ $("clock").textContent="t = "+state.time.toFixed(2);
+ physical();drawPlot("phase","phase");drawPlot("energy","energy");
+}
+function animate(ts){
+ if(state.last!==null&&state.running){
+  state.time=Math.min(state.params.duration,state.time+(ts-state.last)/1000*number("speed",1));
+  if(state.time>=state.params.duration){state.running=false;$("play").textContent="▶ Reproducir"}
+  draw();
+ }
+ state.last=ts;requestAnimationFrame(animate);
+}
+$("play").addEventListener("click",()=>{
+ if(state.time>=state.params.duration){state.time=0;draw()}
+ state.running=!state.running;state.last=null;
+ $("play").textContent=state.running?"Ⅱ Pausar":"▶ Reproducir";
+});
+$("reset").addEventListener("click",build);
+$("preset").addEventListener("click",()=>{["mass","k","g","ell"].forEach(id=>$(id).value=1);build()});
+$("speed").addEventListener("input",()=>$("speedLabel").textContent=number("speed",1)+"×");
+$("system").addEventListener("change",()=>{
+ const pend=$("system").value==="pend";
+ $("kField").classList.toggle("hidden",pend);
+ $("gField").classList.toggle("hidden",!pend);
+ $("lField").classList.toggle("hidden",!pend);
+ $("physicalTitle").textContent=pend?"Péndulo":"Oscilador";
+ $("qUnit").textContent=pend?"(rad)":"";
+ $("q0").value=pend?"1.5":"1";
+ $("step").value=pend?".05":".08";
+ build();
+});
+["q0","p0","mass","k","g","ell","step","duration"].forEach(id=>$(id).addEventListener("change",build));
+window.addEventListener("resize",draw);
+build();requestAnimationFrame(animate);
+</script>
+</body>
+</html>

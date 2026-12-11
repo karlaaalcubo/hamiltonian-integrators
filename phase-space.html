@@ -1,0 +1,112 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flores en el espacio de fases</title>
+<style>
+:root{--purple:#7b2cbf;--ink:#30243b;--muted:#82768d;--line:#e9ddf2;--bg:#faf7fd}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1280px;margin:auto;padding:24px}h1{font-size:24px;margin:0 0 3px;font-weight:650}h2{font-size:15px;margin:0 0 12px}.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:240px 1fr;gap:16px;margin-top:18px}.side,.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:17px}.side{align-self:start}.side section+section{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:block;font-size:12px;color:#665a70;margin:0 0 5px}input[type=number]{width:100%;border:1px solid #e3d5ec;border-radius:8px;padding:7px;font:inherit}input[type=range]{width:100%;accent-color:var(--purple)}button{border:1px solid #e2d3ed;background:white;border-radius:9px;padding:9px 12px;cursor:pointer;color:var(--ink);font:inherit}.primary{background:var(--purple);border-color:var(--purple);color:white;flex:1}.buttons{display:flex;gap:8px;margin-top:12px}.small{font-size:12px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.panel{padding:12px}.head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:13px;margin-bottom:7px}.badge{font-size:10px;font-weight:500;color:#7b2cbf;background:#f3eaf9;border-radius:30px;padding:3px 7px}.plot{width:100%;aspect-ratio:1/1;display:block}.foot{font-size:11px;color:var(--muted);margin-top:7px;min-height:17px}.row{display:flex;justify-content:space-between;align-items:center}.key{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:14px;color:#665a70}.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}.stat{font-variant-numeric:tabular-nums;color:var(--purple);font-size:13px}.check{display:flex;gap:7px;align-items:center;margin:10px 0;font-size:12px}.check input{accent-color:var(--purple)}@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:680px){main{padding:12px}.layout{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr;gap:8px}.panel{padding:8px}.head{font-size:11px}.badge{display:none}}@media(max-width:440px){.grid{grid-template-columns:1fr}}
+</style></head><body><main><h1>Flores en el espacio de fases</h1><div class="muted">Oscilador armónico · conservación de área con seis integradores</div>
+<div class="layout"><aside class="side">
+<section><h2>Simulación</h2><div class="fields"><div><label for="h">Paso h</label><input id="h" type="number" min=".005" max="1.5" step=".05" value=".4"></div><div><label for="duration">Tiempo final</label><input id="duration" type="number" min="1" max="150" step="1" value="30"></div><div><label for="m">Masa m</label><input id="m" type="number" min=".1" step=".1" value="1"></div><div><label for="k">Constante k</label><input id="k" type="number" min=".1" step=".1" value="1"></div></div><div style="margin-top:12px"><div class="row"><label for="speed">Velocidad</label><span class="small" id="speedLabel">1×</span></div><input id="speed" type="range" min=".25" max="4" step=".25" value="1"></div><div class="buttons"><button id="play" class="primary">▶ Reproducir</button><button id="reset">↺ Reiniciar</button></div><div class="row" style="margin-top:13px"><span class="small">Tiempo</span><span class="stat" id="clock">0.00</span></div><input type="range" id="scrub" min="0" max="30" step=".01" value="0"></section>
+<section><h2>Visualización</h2><label class="check"><input type="checkbox" id="trail" checked> Mostrar posiciones anteriores</label><label class="check"><input type="checkbox" id="grid" checked> Mostrar círculos de referencia</label><label class="check"><input type="checkbox" id="area" checked> Mostrar área relativa</label><div class="small">Cada flor es una pequeña región del plano (q, p). Los pétalos se transforman junto con la dinámica.</div></section>
+<section><h2>Qué observar</h2><div class="small">Euler explícito expande las flores. Los métodos simplécticos conservan su área, aunque pueden deformarlas. Midpoint implícito conserva además las órbitas circulares cuando m = k = 1.</div></section>
+</aside><div><div class="grid" id="plots"></div><div class="key"><span><i class="dot" style="background:#7b2cbf"></i>Flor actual</span><span><i class="dot" style="background:#c7b8d4"></i>Posiciones anteriores</span><span><i class="dot" style="background:#aaa"></i>Órbita exacta (referencia)</span></div></div></div></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const methods=[["EE","Euler explícito","Orden 1"],["VT","Lie–Trotter VT","Orden 1"],["TV","Lie–Trotter TV","Orden 1"],["VTV","Strang VTV","Orden 2"],["TVT","Strang TVT","Orden 2"],["MP","Midpoint simpléctico","Orden 2"]];
+$("plots").innerHTML=methods.map(([id,name,order])=>`<div class="panel"><div class="head"><span>${name}</span><span class="badge">${order}</span></div><canvas class="plot" id="cv_${id}"></canvas><div class="foot" id="info_${id}"></div></div>`).join("");
+const S={t:0,running:false,last:null,params:null,matrices:{}};
+const I=[1,0,0,1];
+function mul(A,B){return [A[0]*B[0]+A[1]*B[2],A[0]*B[1]+A[1]*B[3],A[2]*B[0]+A[3]*B[2],A[2]*B[1]+A[3]*B[3]]}
+function det(A){return A[0]*A[3]-A[1]*A[2]}
+function stepMat(id,h,m,k){
+ const D=[1,h/m,0,1],K=[1,0,-h*k,1],D2=[1,h/(2*m),0,1],K2=[1,0,-h*k/2,1];
+ if(id==="EE")return [1,h/m,-h*k,1];
+ if(id==="VT")return mul(D,K);
+ if(id==="TV")return mul(K,D);
+ if(id==="VTV")return mul(K2,mul(D,K2));
+ if(id==="TVT")return mul(D2,mul(K,D2));
+ // Implicit midpoint: (I-hA/2)^(-1) (I+hA/2), A=[[0,1/m],[-k,0]]
+ const a=h/(2*m),b=h*k/2,den=1+a*b;
+ return [(1-a*b)/den,2*a/den,-2*b/den,(1-a*b)/den];
+}
+function pow(M,n){let out=I,base=M;while(n>0){if(n%2)out=mul(out,base);base=mul(base,base);n=Math.floor(n/2)}return out}
+function matAt(id,t){
+ const {h,m,k}=S.params;
+ const n=Math.floor(t/h),f=Math.max(0,t-n*h);
+ return mul(stepMat(id,f,m,k),pow(S.matrices[id],n));
+}
+function configure(){
+ S.running=false;S.t=0;S.last=null;$("play").textContent="▶ Reproducir";
+ const num=(id,def)=>Number.isFinite(+$(id).value)?+$(id).value:def;
+ const h=Math.min(1.5,Math.max(.005,num("h",.4))),m=Math.max(.1,num("m",1)),k=Math.max(.1,num("k",1)),duration=Math.min(150,Math.max(1,num("duration",30)));
+ S.params={h,m,k,duration};S.matrices={};methods.forEach(([id])=>S.matrices[id]=stepMat(id,h,m,k));
+ $("scrub").max=duration;$("scrub").value=0;draw();
+}
+function flower(cx,cy,rad,rot=0){
+ const pts=[];const N=72;
+ for(let i=0;i<N;i++){
+  const a=i/N*Math.PI*2;
+  const r=rad*(.79+.21*Math.cos(6*a));
+  const x=r*Math.cos(a),y=r*Math.sin(a);
+  pts.push([cx+x*Math.cos(rot)-y*Math.sin(rot),cy+x*Math.sin(rot)+y*Math.cos(rot)]);
+ }
+ return pts;
+}
+const blossoms=Array.from({length:8},(_,j)=>{
+ const a=2*Math.PI*j/8,center=[1.04*Math.cos(a),1.04*Math.sin(a)];
+ return flower(center[0],center[1],.17,a+.2);
+});
+function drawPanel(id){
+ const el=$("cv_"+id),r=el.getBoundingClientRect(),dpr=devicePixelRatio||1;
+ el.width=Math.round(r.width*dpr);el.height=Math.round(r.height*dpr);
+ const ctx=el.getContext("2d");ctx.scale(dpr,dpr);
+ const w=r.width,h=r.height,cx=w/2,cy=h/2,sc=Math.min(w,h)*.39/1.5;
+ const M=matAt(id,S.t);
+ const apply=(A,v)=>[A[0]*v[0]+A[1]*v[1],A[2]*v[0]+A[3]*v[1]];
+ const screen=v=>[cx+sc*v[0],cy-sc*v[1]];
+ const path=(points,A,fill,stroke,width=1)=>{
+  ctx.beginPath();points.forEach((p,i)=>{const [x,y]=screen(apply(A,p));i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}
+ };
+ if($("grid").checked){
+  for(const rad of [.5,1,1.5,2,2.5]){
+   ctx.beginPath();ctx.arc(cx,cy,sc*rad,0,Math.PI*2);ctx.strokeStyle="#eee6f3";ctx.lineWidth=1;ctx.stroke();
+  }
+ }
+ ctx.strokeStyle="#bdb1c6";ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(0,cy);ctx.lineTo(w,cy);ctx.moveTo(cx,0);ctx.lineTo(cx,h);ctx.stroke();
+ ctx.fillStyle="#91859a";ctx.font="11px sans-serif";ctx.fillText("q",w-13,cy-6);ctx.fillText("p",cx+6,13);
+ // The eight flowers start on the same energy orbit.
+ if($("trail").checked){
+  const n=Math.min(14,Math.floor(S.t/S.params.h));
+  for(let j=n;j>=1;j--){
+   const A=matAt(id,S.t-j*S.params.h);
+   blossoms.forEach(poly=>path(poly,A,null,"rgba(155,137,172,.23)",.8));
+  }
+ }
+ blossoms.forEach(poly=>path(poly,M,"rgba(123,44,191,.22)","#7b2cbf",1.2));
+ // Flower centers, for visualizing the orbit.
+ blossoms.forEach(poly=>{
+  const center=poly.reduce((v,p)=>[v[0]+p[0]/poly.length,v[1]+p[1]/poly.length],[0,0]);
+  const [x,y]=screen(apply(M,center));
+  ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fillStyle="#7b2cbf";ctx.fill();
+ });
+ const d=det(M);
+ $("info_"+id).textContent=$("area").checked?`Área / área inicial: ${d.toFixed(5)}`:"";
+}
+function draw(){if(!S.params)return;$("clock").textContent=S.t.toFixed(2);$("scrub").value=S.t;methods.forEach(([id])=>drawPanel(id))}
+function tick(ts){
+ if(S.running&&S.last!==null){
+  S.t=Math.min(S.params.duration,S.t+(ts-S.last)/1000*(+$("speed").value));
+  if(S.t>=S.params.duration){S.running=false;$("play").textContent="▶ Reproducir"}
+  draw();
+ }
+ S.last=ts;requestAnimationFrame(tick);
+}
+$("play").onclick=()=>{if(S.t>=S.params.duration)S.t=0;S.running=!S.running;S.last=null;$("play").textContent=S.running?"Ⅱ Pausar":"▶ Reproducir"};
+$("reset").onclick=configure;
+$("scrub").oninput=()=>{S.running=false;$("play").textContent="▶ Reproducir";S.t=+$("scrub").value;draw()};
+$("speed").oninput=()=>$("speedLabel").textContent=$("speed").value+"×";
+["h","duration","m","k"].forEach(id=>$(id).addEventListener("change",configure));
+["trail","grid","area"].forEach(id=>$(id).addEventListener("change",draw));
+window.addEventListener("resize",draw);
+configure();requestAnimationFrame(tick);
+</script></body></html>
